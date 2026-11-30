@@ -1,0 +1,2051 @@
+<!DOCTYPE html>
+<html lang="it" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PocketTrack — Take control of your money.</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace']
+          },
+          colors: {
+            canvas: '#090d16',
+            surface: '#0f172a',
+            card: '#111c32',
+            cardHover: '#162440',
+            borderSubtle: 'rgba(148, 163, 184, 0.14)',
+            emeraldBrand: '#10b981',
+            emeraldSoft: 'rgba(16, 185, 129, 0.14)',
+            amberBrand: '#f59e0b',
+            amberSoft: 'rgba(245, 158, 11, 0.14)',
+            roseBrand: '#f43f5e',
+            roseSoft: 'rgba(244, 63, 94, 0.14)'
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    body {
+      background-color: #090d16;
+      color: #f8fafc;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .glass-card {
+      background: linear-gradient(180deg, rgba(17, 28, 50, 0.92) 0%, rgba(12, 20, 38, 0.96) 100%);
+      border: 1px solid rgba(148, 163, 184, 0.13);
+      box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.65);
+    }
+    .glass-card:hover {
+      border-color: rgba(148, 163, 184, 0.24);
+    }
+    .nav-active {
+      background: linear-gradient(90deg, rgba(16, 185, 129, 0.18) 0%, rgba(16, 185, 129, 0.03) 100%);
+      border-left: 3px solid #10b981;
+      color: #ecfdf5;
+    }
+    .admin-nav-active {
+      background: linear-gradient(90deg, rgba(245, 158, 11, 0.22) 0%, rgba(245, 158, 11, 0.04) 100%);
+      border-left: 3px solid #f59e0b;
+      color: #fef3c7;
+    }
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #090d16;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1e293b;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #334155;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-canvas text-slate-100 antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-[100] flex flex-col gap-2.5 max-w-sm w-full pointer-events-none"></div>
+
+  <!-- AUTH SCREEN (LOGIN / SIGNUP) -->
+  <div id="auth-screen" class="min-h-screen flex items-center justify-center p-4 sm:p-6 relative overflow-hidden">
+    <div class="pointer-events-none absolute -top-40 left-1/2 -translate-x-1/2 w-[680px] h-[360px] bg-emerald-500/10 blur-[120px] rounded-full"></div>
+
+    <div class="w-full max-w-md glass-card rounded-2xl p-6 sm:p-8 relative z-10">
+      <div class="flex items-center justify-between mb-6">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center text-emerald-400">
+            <i data-lucide="wallet" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <h1 class="text-xl font-bold tracking-tight text-white">PocketTrack</h1>
+            <p class="text-xs text-slate-400">Take control of your money.</p>
+          </div>
+        </div>
+        <span class="px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-800/90 text-slate-300 border border-slate-700/70">
+          Supabase Cloud
+        </span>
+      </div>
+
+      <!-- Auth Tabs -->
+      <div class="grid grid-cols-2 p-1 rounded-xl bg-slate-950/80 border border-slate-800/90 mb-6">
+        <button id="auth-tab-login" onclick="switchAuthTab('login')" class="py-2 text-xs font-semibold rounded-lg bg-emerald-500 text-slate-950 transition">
+          Accedi
+        </button>
+        <button id="auth-tab-signup" onclick="switchAuthTab('signup')" class="py-2 text-xs font-semibold rounded-lg text-slate-400 hover:text-white transition">
+          Crea Account
+        </button>
+      </div>
+
+      <form id="auth-form" onsubmit="handleAuthSubmit(event)" class="space-y-4">
+        <div id="auth-name-group" class="hidden">
+          <label class="block text-xs font-medium text-slate-300 mb-1.5">Nome completo</label>
+          <input id="auth-name" type="text" placeholder="Es. Marco Pazienza" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-800 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1.5">Email</label>
+          <input id="auth-email" type="email" required placeholder="nome@esempio.it" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-800 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1.5">Password</label>
+          <input id="auth-password" type="password" required minlength="6" placeholder="Minimo 6 caratteri" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-800 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500" />
+        </div>
+
+        <div id="auth-error" class="hidden p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs leading-relaxed"></div>
+        <div id="auth-info" class="hidden p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs leading-relaxed"></div>
+
+        <button id="auth-submit-btn" type="submit" class="w-full py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm transition flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20">
+          <span id="auth-submit-label">Accedi a PocketTrack</span>
+        </button>
+      </form>
+
+      <div class="mt-6 pt-5 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400">
+        <span>Inserimento manuale • Zero dati finti</span>
+        <button type="button" onclick="openSqlModal()" class="text-emerald-400 hover:text-emerald-300 font-medium inline-flex items-center gap-1">
+          <i data-lucide="database" class="w-3.5 h-3.5"></i>
+          Setup Database SQL
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN APPLICATION SHELL -->
+  <div id="app-shell" class="hidden min-h-screen flex">
+    <!-- MOBILE BACKDROP -->
+    <div id="sidebar-backdrop" onclick="toggleMobileSidebar(false)" class="fixed inset-0 bg-black/70 backdrop-blur-xs z-40 hidden lg:hidden"></div>
+
+    <!-- SIDEBAR -->
+    <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-50 w-68 shrink-0 bg-surface/95 border-r border-borderSubtle flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out">
+      <div>
+        <!-- Brand -->
+        <div class="h-16 px-5 flex items-center justify-between border-b border-borderSubtle">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center text-emerald-400">
+              <i data-lucide="wallet" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <div class="font-bold text-sm tracking-tight text-white flex items-center gap-1.5">
+                PocketTrack
+                <span id="sidebar-pro-badge" class="hidden px-1.5 py-0.5 text-[10px] font-bold uppercase rounded bg-amber-400/20 text-amber-300 border border-amber-400/40">PRO</span>
+              </div>
+              <div class="text-[11px] text-slate-400">Take control of your money.</div>
+            </div>
+          </div>
+          <button onclick="toggleMobileSidebar(false)" class="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <!-- Navigation -->
+        <nav class="p-3 space-y-1">
+          <div class="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Menu Principale</div>
+
+          <button data-nav="dashboard" onclick="navigateTo('dashboard')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/60 transition">
+            <i data-lucide="layout-dashboard" class="w-4 h-4 text-emerald-400"></i>
+            <span>Dashboard</span>
+          </button>
+
+          <button data-nav="transactions" onclick="navigateTo('transactions')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/60 transition">
+            <i data-lucide="arrow-left-right" class="w-4 h-4 text-sky-400"></i>
+            <span>Transazioni</span>
+          </button>
+
+          <button data-nav="budgets" onclick="navigateTo('budgets')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/60 transition">
+            <i data-lucide="pie-chart" class="w-4 h-4 text-violet-400"></i>
+            <span>Budget</span>
+          </button>
+
+          <button data-nav="goals" onclick="navigateTo('goals')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/60 transition">
+            <i data-lucide="target" class="w-4 h-4 text-teal-400"></i>
+            <span>Obiettivi Risparmio</span>
+          </button>
+
+          <div class="pt-3 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Account & Sistema</div>
+
+          <button data-nav="plans" onclick="navigateTo('plans')" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/60 transition">
+            <span class="flex items-center gap-3">
+              <i data-lucide="crown" class="w-4 h-4 text-amber-400"></i>
+              <span>Piano Free / Pro</span>
+            </span>
+            <span id="nav-plan-pill" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">FREE</span>
+          </button>
+
+          <button data-nav="sql" onclick="navigateTo('sql')" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/60 transition">
+            <i data-lucide="database" class="w-4 h-4 text-indigo-400"></i>
+            <span>Database &amp; SQL</span>
+          </button>
+
+          <!-- ADMIN SECTION (ONLY FOR marcopazienza2013@gmail.com) -->
+          <div id="admin-nav-section" class="hidden pt-3">
+            <div class="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+              <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+              <span>Amministrazione</span>
+            </div>
+            <button data-nav="admin" onclick="navigateTo('admin')" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold text-amber-200 bg-amber-500/10 border border-amber-500/25 hover:bg-amber-500/20 transition">
+              <span class="flex items-center gap-3">
+                <i data-lucide="sliders" class="w-4 h-4 text-amber-400"></i>
+                <span>Pannello Admin</span>
+              </span>
+              <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-amber-400 text-slate-950">ADMIN</span>
+            </button>
+          </div>
+        </nav>
+      </div>
+
+      <!-- USER FOOTER -->
+      <div class="p-3.5 border-t border-borderSubtle bg-slate-950/50">
+        <div class="flex items-center justify-between gap-2 mb-2.5">
+          <div class="min-w-0">
+            <div id="user-display-email" class="text-xs font-semibold text-white truncate">—</div>
+            <div id="user-plan-status" class="text-[11px] text-slate-400 truncate">Piano Free</div>
+          </div>
+          <button onclick="handleSignOut()" title="Esci" class="p-2 rounded-lg bg-slate-900 hover:bg-rose-500/15 text-slate-400 hover:text-rose-300 border border-slate-800 transition shrink-0">
+            <i data-lucide="log-out" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CONTENT AREA -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- TOP BAR -->
+      <header class="h-16 sticky top-0 z-30 bg-canvas/85 backdrop-blur-md border-b border-borderSubtle px-4 sm:px-6 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <button onclick="toggleMobileSidebar(true)" class="lg:hidden p-2 rounded-xl bg-surface border border-borderSubtle text-slate-300 hover:text-white">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+          <div class="min-w-0">
+            <h2 id="page-title" class="text-base sm:text-lg font-bold text-white truncate">Dashboard</h2>
+            <p id="page-subtitle" class="text-xs text-slate-400 hidden sm:block truncate">Panoramica finanziaria personale in tempo reale</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="topbar-admin-btn" onclick="navigateTo('admin')" class="hidden px-3 py-2 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/40 text-amber-300 text-xs font-semibold items-center gap-1.5 transition">
+            <i data-lucide="shield-check" class="w-4 h-4 text-amber-400"></i>
+            <span>Pannello Admin</span>
+          </button>
+
+          <button onclick="openTransactionModal()" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 shadow-lg shadow-emerald-500/20 transition">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>Nuova Transazione</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- MISSING TABLES BANNER -->
+      <div id="missing-tables-banner" class="hidden mx-4 sm:mx-6 mt-4 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-start gap-3">
+          <i data-lucide="alert-triangle" class="w-5 h-5 text-amber-400 shrink-0 mt-0.5"></i>
+          <div class="text-xs sm:text-sm text-amber-100">
+            <span class="font-semibold">Tabelle database non ancora inizializzate su Supabase:</span> esegui lo script SQL nella scheda <strong>Database &amp; SQL</strong> per abilitare il salvataggio persistente e le funzioni admin.
+          </div>
+        </div>
+        <button onclick="navigateTo('sql')" class="px-3.5 py-2 rounded-xl bg-amber-400 text-slate-950 text-xs font-bold shrink-0 hover:bg-amber-300 transition">
+          Apri Script SQL
+        </button>
+      </div>
+
+      <!-- MAIN VIEWPORT -->
+      <main class="flex-1 p-4 sm:p-6 space-y-6 max-w-7xl w-full mx-auto">
+
+        <!-- VIEW: DASHBOARD -->
+        <section id="view-dashboard" class="space-y-6">
+          <!-- KPI CARDS -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div class="glass-card rounded-2xl p-5">
+              <div class="flex items-center justify-between text-xs text-slate-400 mb-2">
+                <span>Saldo Totale Netto</span>
+                <span class="p-1.5 rounded-lg bg-emerald-500/15 text-emerald-400"><i data-lucide="wallet" class="w-4 h-4"></i></span>
+              </div>
+              <div id="kpi-balance" class="text-2xl font-extrabold tabular-nums text-white">€0,00</div>
+              <div id="kpi-balance-sub" class="text-xs text-slate-400 mt-1">Basato sulle tue transazioni registrate</div>
+            </div>
+
+            <div class="glass-card rounded-2xl p-5">
+              <div class="flex items-center justify-between text-xs text-slate-400 mb-2">
+                <span>Entrate del Mese</span>
+                <span class="p-1.5 rounded-lg bg-emerald-500/15 text-emerald-400"><i data-lucide="trending-up" class="w-4 h-4"></i></span>
+              </div>
+              <div id="kpi-income" class="text-2xl font-extrabold tabular-nums text-emerald-400">€0,00</div>
+              <div id="kpi-income-count" class="text-xs text-slate-400 mt-1">0 entrate questo mese</div>
+            </div>
+
+            <div class="glass-card rounded-2xl p-5">
+              <div class="flex items-center justify-between text-xs text-slate-400 mb-2">
+                <span>Uscite del Mese</span>
+                <span class="p-1.5 rounded-lg bg-rose-500/15 text-rose-400"><i data-lucide="trending-down" class="w-4 h-4"></i></span>
+              </div>
+              <div id="kpi-expense" class="text-2xl font-extrabold tabular-nums text-rose-400">€0,00</div>
+              <div id="kpi-expense-count" class="text-xs text-slate-400 mt-1">0 uscite questo mese</div>
+            </div>
+
+            <div class="glass-card rounded-2xl p-5">
+              <div class="flex items-center justify-between text-xs text-slate-400 mb-2">
+                <span>Tasso di Risparmio</span>
+                <span class="p-1.5 rounded-lg bg-sky-500/15 text-sky-400"><i data-lucide="percent" class="w-4 h-4"></i></span>
+              </div>
+              <div id="kpi-savings-rate" class="text-2xl font-extrabold tabular-nums text-sky-400">0,0%</div>
+              <div id="kpi-tx-quota" class="text-xs text-slate-400 mt-1">0 / 50 transazioni mese (Free)</div>
+            </div>
+          </div>
+
+          <!-- CHARTS -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <div class="lg:col-span-2 glass-card rounded-2xl p-5">
+              <div class="flex items-center justify-between mb-4">
+                <div>
+                  <h3 class="text-sm font-bold text-white">Flusso di Cassa Mensile</h3>
+                  <p class="text-xs text-slate-400">Confronto entrate ed uscite sugli ultimi 6 mesi</p>
+                </div>
+              </div>
+              <div class="h-64 relative">
+                <canvas id="cashflowChart"></canvas>
+              </div>
+            </div>
+
+            <div class="glass-card rounded-2xl p-5">
+              <div class="mb-4">
+                <h3 class="text-sm font-bold text-white">Uscite per Categoria</h3>
+                <p class="text-xs text-slate-400">Distribuzione delle spese registrate</p>
+              </div>
+              <div class="h-64 relative flex items-center justify-center">
+                <canvas id="categoryChart"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- RECENT TRANSACTIONS & GOALS SNAPSHOT -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <div class="lg:col-span-2 glass-card rounded-2xl p-5">
+              <div class="flex items-center justify-between mb-4">
+                <h3 class="text-sm font-bold text-white">Ultime Transazioni</h3>
+                <button onclick="navigateTo('transactions')" class="text-xs font-semibold text-emerald-400 hover:text-emerald-300">Vedi tutte →</button>
+              </div>
+              <div id="dashboard-recent-tx" class="divide-y divide-slate-800/70"></div>
+            </div>
+
+            <div class="glass-card rounded-2xl p-5">
+              <div class="flex items-center justify-between mb-4">
+                <h3 class="text-sm font-bold text-white">Obiettivi di Risparmio</h3>
+                <button onclick="navigateTo('goals')" class="text-xs font-semibold text-emerald-400 hover:text-emerald-300">Gestisci →</button>
+              </div>
+              <div id="dashboard-goals-list" class="space-y-4"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: TRANSACTIONS -->
+        <section id="view-transactions" class="hidden space-y-5">
+          <div class="glass-card rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <input id="tx-search" oninput="renderTransactionsTable()" type="text" placeholder="Cerca descrizione o categoria..." class="px-3.5 py-2 rounded-xl bg-slate-950/80 border border-slate-800 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500" />
+              <select id="tx-filter-type" onchange="renderTransactionsTable()" class="px-3 py-2 rounded-xl bg-slate-950/80 border border-slate-800 text-xs sm:text-sm text-white focus:outline-none focus:border-emerald-500">
+                <option value="all">Tutti i tipi</option>
+                <option value="income">Solo Entrate</option>
+                <option value="expense">Solo Uscite</option>
+              </select>
+              <span id="tx-month-counter" class="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-xs font-medium text-slate-300 tabular-nums">
+                Mese corrente: 0 / 50
+              </span>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <button onclick="exportTransactionsCSV()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200 inline-flex items-center gap-1.5 transition">
+                <i data-lucide="download" class="w-4 h-4 text-emerald-400"></i>
+                <span>Esporta CSV</span>
+              </button>
+              <button onclick="openTransactionModal()" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold inline-flex items-center gap-1.5 transition">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                <span>Aggiungi</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="glass-card rounded-2xl overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-slate-800/80 text-[11px] uppercase tracking-wider text-slate-400 bg-slate-950/40">
+                    <th class="py-3.5 px-4">Data</th>
+                    <th class="py-3.5 px-4">Descrizione</th>
+                    <th class="py-3.5 px-4">Categoria</th>
+                    <th class="py-3.5 px-4">Tipo</th>
+                    <th class="py-3.5 px-4 text-right">Importo</th>
+                    <th class="py-3.5 px-4 text-right">Azioni</th>
+                  </tr>
+                </thead>
+                <tbody id="transactions-tbody" class="divide-y divide-slate-800/60 text-sm"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: BUDGETS -->
+        <section id="view-budgets" class="hidden space-y-5">
+          <div class="glass-card rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 class="text-sm font-bold text-white">Budget Mensili per Categoria</h3>
+              <p id="budget-tier-info" class="text-xs text-slate-400 mt-0.5">Piano Free: massimo 3 budget attivi</p>
+            </div>
+            <div class="flex items-center gap-3">
+              <span id="budget-usage-badge" class="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-xs font-semibold text-slate-200 tabular-nums">
+                0 / 3 budget usati
+              </span>
+              <button onclick="openBudgetModal()" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold inline-flex items-center gap-1.5 transition">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                <span>Nuovo Budget</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="budgets-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </section>
+
+        <!-- VIEW: GOALS -->
+        <section id="view-goals" class="hidden space-y-5">
+          <div class="glass-card rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 class="text-sm font-bold text-white">Obiettivi di Risparmio</h3>
+              <p id="goals-tier-info" class="text-xs text-slate-400 mt-0.5">Piano Free: massimo 2 obiettivi attivi</p>
+            </div>
+            <div class="flex items-center gap-3">
+              <span id="goals-usage-badge" class="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-xs font-semibold text-slate-200 tabular-nums">
+                0 / 2 obiettivi usati
+              </span>
+              <button onclick="openGoalModal()" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold inline-flex items-center gap-1.5 transition">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                <span>Nuovo Obiettivo</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="goals-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </section>
+
+        <!-- VIEW: PLANS (FREE VS PRO) -->
+        <section id="view-plans" class="hidden space-y-6">
+          <div id="active-plan-banner" class="glass-card rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"></div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- FREE PLAN -->
+            <div class="glass-card rounded-2xl p-6 flex flex-col justify-between border border-slate-800">
+              <div>
+                <div class="flex items-center justify-between mb-3">
+                  <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-300">Piano Base</span>
+                  <span class="text-2xl font-extrabold text-white tabular-nums">€0<span class="text-xs font-normal text-slate-400">/mese</span></span>
+                </div>
+                <h3 class="text-lg font-bold text-white mb-1">PocketTrack Free</h3>
+                <p class="text-xs text-slate-400 mb-5">Ideale per iniziare a monitorare entrate e uscite manuali.</p>
+
+                <ul class="space-y-3 text-sm text-slate-300 mb-6">
+                  <li class="flex items-center gap-2.5"><i data-lucide="check" class="w-4 h-4 text-emerald-400"></i> Fino a <strong>50 transazioni</strong> al mese</li>
+                  <li class="flex items-center gap-2.5"><i data-lucide="check" class="w-4 h-4 text-emerald-400"></i> Massimo <strong>3 budget</strong> per categoria</li>
+                  <li class="flex items-center gap-2.5"><i data-lucide="check" class="w-4 h-4 text-emerald-400"></i> Massimo <strong>2 obiettivi</strong> di risparmio</li>
+                  <li class="flex items-center gap-2.5"><i data-lucide="check" class="w-4 h-4 text-emerald-400"></i> Dashboard e grafici base</li>
+                  <li class="flex items-center gap-2.5 text-slate-500"><i data-lucide="x" class="w-4 h-4 text-rose-400"></i> Esportazione CSV disabilitata</li>
+                </ul>
+              </div>
+              <div id="free-plan-cta" class="w-full py-2.5 px-4 rounded-xl bg-slate-900 border border-slate-800 text-center text-xs font-semibold text-slate-300">
+                Piano Standard
+              </div>
+            </div>
+
+            <!-- PRO PLAN -->
+            <div class="glass-card rounded-2xl p-6 flex flex-col justify-between border border-amber-400/35 relative overflow-hidden">
+              <div>
+                <div class="flex items-center justify-between mb-3">
+                  <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-400/20 text-amber-300 border border-amber-400/40">Piano Completo</span>
+                  <span class="text-2xl font-extrabold text-white tabular-nums">€7,99<span class="text-xs font-normal text-slate-400">/mese</span></span>
+                </div>
+                <h3 class="text-lg font-bold text-white mb-1">PocketTrack Pro</h3>
+                <p class="text-xs text-slate-400 mb-5">Sblocca limiti illimitati, esportazione CSV e analisi complete.</p>
+
+                <ul class="space-y-3 text-sm text-slate-200 mb-6">
+                  <li class="flex items-center gap-2.5"><i data-lucide="check-circle-2" class="w-4 h-4 text-amber-400"></i> <strong>Transazioni mensili illimitate</strong></li>
+                  <li class="flex items-center gap-2.5"><i data-lucide="check-circle-2" class="w-4 h-4 text-amber-400"></i> <strong>Budget per categoria illimitati</strong></li>
+                  <li class="flex items-center gap-2.5"><i data-lucide="check-circle-2" class="w-4 h-4 text-amber-400"></i> <strong>Obiettivi di risparmio illimitati</strong></li>
+                  <li class="flex items-center gap-2.5"><i data-lucide="check-circle-2" class="w-4 h-4 text-amber-400"></i> <strong>Esportazione completa CSV</strong></li>
+                  <li class="flex items-center gap-2.5"><i data-lucide="check-circle-2" class="w-4 h-4 text-amber-400"></i> Supporto per assegnazione Promozionale, Temporanea o Permanente</li>
+                </ul>
+              </div>
+              <div id="pro-plan-cta" class="w-full py-2.5 px-4 rounded-xl bg-amber-400/15 border border-amber-400/30 text-center text-xs font-semibold text-amber-200">
+                Attivabile tramite Admin o futura integrazione Stripe
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: SQL SETUP -->
+        <section id="view-sql" class="hidden space-y-5">
+          <div class="glass-card rounded-2xl p-5 sm:p-6 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 class="text-base font-bold text-white">Schema PostgreSQL, Row Level Security (RLS) &amp; Funzioni Admin</h3>
+                <p class="text-xs text-slate-400 mt-0.5">Copia ed esegui questo script una sola volta nell'SQL Editor del tuo progetto Supabase.</p>
+              </div>
+              <button onclick="copySqlScript()" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold inline-flex items-center gap-1.5 transition shrink-0">
+                <i data-lucide="copy" class="w-4 h-4"></i>
+                <span>Copia Script SQL</span>
+              </button>
+            </div>
+
+            <pre id="sql-code-block" class="p-4 rounded-xl bg-slate-950 border border-slate-800 text-[11px] sm:text-xs font-mono text-emerald-300 overflow-x-auto max-h-[520px] leading-relaxed"></pre>
+          </div>
+        </section>
+
+        <!-- VIEW: ADMIN PANEL (ONLY FOR marcopazienza2013@gmail.com) -->
+        <section id="view-admin" class="hidden space-y-6">
+          <div class="glass-card rounded-2xl p-5 sm:p-6 border border-amber-400/30">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+              <div>
+                <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-400/15 text-amber-300 text-[11px] font-bold mb-1.5">
+                  <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+                  <span>ADMIN ESCLUSIVO • marcopazienza2013@gmail.com</span>
+                </div>
+                <h3 class="text-lg font-bold text-white">Gestione Abbonamenti PRO per Email</h3>
+                <p class="text-xs text-slate-400">Assegna o revoca il piano Pro in modalità Promozionale (con intervallo date), Temporanea (7, 14 o 30 giorni) o Permanente.</p>
+              </div>
+              <button onclick="loadAdminUsers()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200 inline-flex items-center gap-1.5 transition self-start">
+                <i data-lucide="refresh-cw" class="w-4 h-4 text-amber-400"></i>
+                <span>Aggiorna Utenti</span>
+              </button>
+            </div>
+
+            <form id="admin-sub-form" onsubmit="handleAdminGrantSubmit(event)" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div class="lg:col-span-2">
+                <label class="block text-xs font-medium text-slate-300 mb-1.5">Email Utente</label>
+                <input id="admin-target-email" type="email" required placeholder="utente@esempio.it" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/90 border border-slate-800 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-400" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-medium text-slate-300 mb-1.5">Modalità Piano</label>
+                <select id="admin-mode-select" onchange="toggleAdminModeFields()" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/90 border border-slate-800 text-sm text-white focus:outline-none focus:border-amber-400">
+                  <option value="promo">Promozionale (Da quando a quando)</option>
+                  <option value="temporary">Temporaneo (7, 14 o 30 giorni)</option>
+                  <option value="permanent">Permanente (Per sempre)</option>
+                  <option value="free">Revoca / Riporta a Free</option>
+                </select>
+              </div>
+
+              <div id="admin-temp-days-group" class="hidden">
+                <label class="block text-xs font-medium text-slate-300 mb-1.5">Durata Temporanea</label>
+                <select id="admin-temp-days" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/90 border border-slate-800 text-sm text-white focus:outline-none focus:border-amber-400">
+                  <option value="7">7 Giorni</option>
+                  <option value="14">14 Giorni</option>
+                  <option value="30">30 Giorni</option>
+                </select>
+              </div>
+
+              <div id="admin-promo-dates-group" class="md:col-span-2 lg:col-span-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-medium text-slate-300 mb-1.5">Da quando (Inizio Promozione)</label>
+                  <input id="admin-promo-start" type="datetime-local" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/90 border border-slate-800 text-sm text-white focus:outline-none focus:border-amber-400" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-300 mb-1.5">A quando (Fine Promozione)</label>
+                  <input id="admin-promo-end" type="datetime-local" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/90 border border-slate-800 text-sm text-white focus:outline-none focus:border-amber-400" />
+                </div>
+              </div>
+
+              <div class="md:col-span-2 lg:col-span-4 flex items-center justify-end gap-3 pt-2">
+                <button id="admin-submit-btn" type="submit" class="px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-sm font-bold inline-flex items-center gap-2 transition shadow-lg shadow-amber-400/20">
+                  <i data-lucide="check-circle" class="w-4 h-4"></i>
+                  <span>Applica Piano</span>
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- REGISTERED USERS TABLE -->
+          <div class="glass-card rounded-2xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-800/80 flex items-center justify-between">
+              <h4 class="text-sm font-bold text-white">Utenti Registrati</h4>
+              <span id="admin-users-count" class="text-xs text-slate-400">0 utenti</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-slate-800/80 text-[11px] uppercase tracking-wider text-slate-400 bg-slate-950/40">
+                    <th class="py-3 px-4">Email</th>
+                    <th class="py-3 px-4">Stato Effettivo</th>
+                    <th class="py-3 px-4">Tipo</th>
+                    <th class="py-3 px-4">Inizio</th>
+                    <th class="py-3 px-4">Scadenza</th>
+                    <th class="py-3 px-4 text-right">Azioni Rapide</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-users-tbody" class="divide-y divide-slate-800/60 text-xs sm:text-sm"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- MODAL: TRANSACTION -->
+  <div id="modal-transaction" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="glass-card rounded-2xl w-full max-w-md p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="tx-modal-title" class="text-base font-bold text-white">Nuova Transazione</h3>
+        <button onclick="closeModal('modal-transaction')" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="tx-form" onsubmit="handleTransactionSubmit(event)" class="space-y-4">
+        <input type="hidden" id="tx-id" />
+        <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-950 border border-slate-800">
+          <button type="button" id="tx-type-expense" onclick="setTxType('expense')" class="py-2 rounded-lg text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40">Uscita</button>
+          <button type="button" id="tx-type-income" onclick="setTxType('income')" class="py-2 rounded-lg text-xs font-bold text-slate-400 hover:text-white">Entrata</button>
+        </div>
+        <input type="hidden" id="tx-type" value="expense" />
+
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Importo (€)</label>
+          <input id="tx-amount" type="number" step="0.01" min="0.01" required placeholder="0.00" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white tabular-nums focus:outline-none focus:border-emerald-500" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Categoria</label>
+          <select id="tx-category" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-emerald-500">
+            <option value="Alimentari">Alimentari</option>
+            <option value="Casa & Utenze">Casa &amp; Utenze</option>
+            <option value="Trasporti">Trasporti</option>
+            <option value="Svago & Gaming">Svago &amp; Gaming</option>
+            <option value="Tecnologia">Tecnologia</option>
+            <option value="Salute">Salute</option>
+            <option value="Stipendio / Paghetta">Stipendio / Paghetta</option>
+            <option value="Vendite / Extra">Vendite / Extra</option>
+            <option value="Altro">Altro</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Descrizione</label>
+          <input id="tx-description" type="text" required placeholder="Es. Spesa supermercato" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-emerald-500" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Data</label>
+          <input id="tx-date" type="date" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-emerald-500" />
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('modal-transaction')" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200">Annulla</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-xs font-bold text-slate-950">Salva Transazione</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: BUDGET -->
+  <div id="modal-budget" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="glass-card rounded-2xl w-full max-w-md p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-base font-bold text-white">Nuovo Budget Mensile</h3>
+        <button onclick="closeModal('modal-budget')" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="budget-form" onsubmit="handleBudgetSubmit(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Categoria</label>
+          <select id="budget-category" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-emerald-500">
+            <option value="Alimentari">Alimentari</option>
+            <option value="Casa & Utenze">Casa &amp; Utenze</option>
+            <option value="Trasporti">Trasporti</option>
+            <option value="Svago & Gaming">Svago &amp; Gaming</option>
+            <option value="Tecnologia">Tecnologia</option>
+            <option value="Salute">Salute</option>
+            <option value="Altro">Altro</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Limite Mensile (€)</label>
+          <input id="budget-limit" type="number" step="0.01" min="1" required placeholder="200.00" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white tabular-nums focus:outline-none focus:border-emerald-500" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('modal-budget')" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200">Annulla</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-xs font-bold text-slate-950">Salva Budget</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: GOAL -->
+  <div id="modal-goal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="glass-card rounded-2xl w-full max-w-md p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-base font-bold text-white">Nuovo Obiettivo di Risparmio</h3>
+        <button onclick="closeModal('modal-goal')" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="goal-form" onsubmit="handleGoalSubmit(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Nome Obiettivo</label>
+          <input id="goal-name" type="text" required placeholder="Es. Fondo Emergenza o Nuovo Laptop" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-emerald-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Importo Attuale (€)</label>
+            <input id="goal-current" type="number" step="0.01" min="0" value="0" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white tabular-nums focus:outline-none focus:border-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Importo Obiettivo (€)</label>
+            <input id="goal-target" type="number" step="0.01" min="1" required placeholder="1000.00" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white tabular-nums focus:outline-none focus:border-emerald-500" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('modal-goal')" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200">Annulla</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-xs font-bold text-slate-950">Crea Obiettivo</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: FREE LIMIT REACHED -->
+  <div id="modal-limit" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="glass-card rounded-2xl w-full max-w-md p-6 border border-amber-400/35">
+      <div class="w-11 h-11 rounded-xl bg-amber-400/15 border border-amber-400/30 flex items-center justify-center text-amber-400 mb-4">
+        <i data-lucide="crown" class="w-6 h-6"></i>
+      </div>
+      <h3 class="text-lg font-bold text-white mb-1.5">Limite Piano Free Raggiunto</h3>
+      <p id="limit-modal-message" class="text-sm text-slate-300 leading-relaxed mb-5"></p>
+      <div class="flex items-center justify-end gap-2.5">
+        <button onclick="closeModal('modal-limit')" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200">Chiudi</button>
+        <button onclick="closeModal('modal-limit'); navigateTo('plans');" class="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-xs font-bold text-slate-950">Vedi Piano Pro</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://ehjpdrpdeijmiuleqqyn.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_1dC4tTxV0xYUTY2ugMWBnw_8-uODhzZ';
+    const ADMIN_EMAIL = 'marcopazienza2013@gmail.com';
+
+    const FREE_LIMITS = {
+      monthlyTransactions: 50,
+      budgets: 3,
+      goals: 2
+    };
+
+    const SQL_SCHEMA_SCRIPT = `-- PocketTrack Schema, RLS & Admin Subscription RPCs
+create extension if not exists "pgcrypto";
+
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  email text not null,
+  full_name text,
+  plan text not null default 'free' check (plan in ('free', 'pro')),
+  subscription_type text not null default 'free' check (subscription_type in ('free', 'promo', 'temporary', 'permanent')),
+  pro_starts_at timestamptz,
+  pro_expires_at timestamptz,
+  granted_by text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.transactions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  type text not null check (type in ('income', 'expense')),
+  amount numeric(12,2) not null check (amount > 0),
+  category text not null,
+  description text not null,
+  tx_date date not null default current_date,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.budgets (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  category text not null,
+  monthly_limit numeric(12,2) not null check (monthly_limit > 0),
+  created_at timestamptz not null default now(),
+  unique(user_id, category)
+);
+
+create table if not exists public.savings_goals (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  name text not null,
+  current_amount numeric(12,2) not null default 0 check (current_amount >= 0),
+  target_amount numeric(12,2) not null check (target_amount > 0),
+  created_at timestamptz not null default now()
+);
+
+-- Automatic profile creation on signup
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  insert into public.profiles (id, email, full_name, plan, subscription_type)
+  values (
+    new.id,
+    coalesce(new.email, ''),
+    coalesce(new.raw_user_meta_data->>'full_name', ''),
+    'free',
+    'free'
+  )
+  on conflict (id) do nothing;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute procedure public.handle_new_user();
+
+-- Helper: checks whether a user has an active PRO plan at current timestamp
+create or replace function public.is_user_pro(target_user_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1
+    from public.profiles p
+    where p.id = target_user_id
+      and p.plan = 'pro'
+      and (p.pro_starts_at is null or p.pro_starts_at <= now())
+      and (p.pro_expires_at is null or p.pro_expires_at > now())
+  );
+$$;
+
+-- Server-side enforcement of Free Tier limits
+create or replace function public.enforce_free_tier_limits()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  tx_count integer;
+  budget_count integer;
+  goal_count integer;
+begin
+  if public.is_user_pro(new.user_id) then
+    return new;
+  end if;
+
+  if tg_table_name = 'transactions' then
+    select count(*) into tx_count
+    from public.transactions
+    where user_id = new.user_id
+      and date_trunc('month', tx_date) = date_trunc('month', new.tx_date);
+    if tx_count >= 50 then
+      raise exception 'FREE_LIMIT_TRANSACTIONS: Limite mensile di 50 transazioni raggiunto per il piano Free.';
+    end if;
+  elsif tg_table_name = 'budgets' then
+    select count(*) into budget_count
+    from public.budgets
+    where user_id = new.user_id;
+    if budget_count >= 3 then
+      raise exception 'FREE_LIMIT_BUDGETS: Limite di 3 budget raggiunto per il piano Free.';
+    end if;
+  elsif tg_table_name = 'savings_goals' then
+    select count(*) into goal_count
+    from public.savings_goals
+    where user_id = new.user_id;
+    if goal_count >= 2 then
+      raise exception 'FREE_LIMIT_GOALS: Limite di 2 obiettivi di risparmio raggiunto per il piano Free.';
+    end if;
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_enforce_tx_limit on public.transactions;
+create trigger trg_enforce_tx_limit
+  before insert on public.transactions
+  for each row execute procedure public.enforce_free_tier_limits();
+
+drop trigger if exists trg_enforce_budget_limit on public.budgets;
+create trigger trg_enforce_budget_limit
+  before insert on public.budgets
+  for each row execute procedure public.enforce_free_tier_limits();
+
+drop trigger if exists trg_enforce_goal_limit on public.savings_goals;
+create trigger trg_enforce_goal_limit
+  before insert on public.savings_goals
+  for each row execute procedure public.enforce_free_tier_limits();
+
+-- Enable RLS
+alter table public.profiles enable row level security;
+alter table public.transactions enable row level security;
+alter table public.budgets enable row level security;
+alter table public.savings_goals enable row level security;
+
+-- Profiles policies
+drop policy if exists "profiles_select_own_or_admin" on public.profiles;
+create policy "profiles_select_own_or_admin" on public.profiles
+  for select using (
+    auth.uid() = id
+    or lower(coalesce(auth.jwt()->>'email', '')) = 'marcopazienza2013@gmail.com'
+  );
+
+drop policy if exists "profiles_update_own_safe" on public.profiles;
+create policy "profiles_update_own_safe" on public.profiles
+  for update using (auth.uid() = id)
+  with check (auth.uid() = id);
+
+-- Transactions policies
+drop policy if exists "transactions_all_own" on public.transactions;
+create policy "transactions_all_own" on public.transactions
+  for all using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+-- Budgets policies
+drop policy if exists "budgets_all_own" on public.budgets;
+create policy "budgets_all_own" on public.budgets
+  for all using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+-- Savings goals policies
+drop policy if exists "savings_goals_all_own" on public.savings_goals;
+create policy "savings_goals_all_own" on public.savings_goals
+  for all using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+-- Admin RPC: List all profiles
+create or replace function public.admin_list_profiles()
+returns setof public.profiles
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if lower(coalesce(auth.jwt()->>'email', '')) <> 'marcopazienza2013@gmail.com' then
+    raise exception 'Accesso non autorizzato: solo l''amministratore può elencare gli utenti.';
+  end if;
+
+  return query
+  select * from public.profiles
+  order by created_at desc;
+end;
+$$;
+
+-- Admin RPC: Grant or revoke PRO subscription by email
+create or replace function public.admin_set_subscription(
+  target_email text,
+  p_mode text,
+  p_starts_at timestamptz default null,
+  p_expires_at timestamptz default null
+)
+returns public.profiles
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  caller_email text := lower(coalesce(auth.jwt()->>'email', ''));
+  updated_row public.profiles;
+begin
+  if caller_email <> 'marcopazienza2013@gmail.com' then
+    raise exception 'Accesso non autorizzato: solo marcopazienza2013@gmail.com può modificare gli abbonamenti.';
+  end if;
+
+  if p_mode = 'free' then
+    update public.profiles
+    set plan = 'free',
+        subscription_type = 'free',
+        pro_starts_at = null,
+        pro_expires_at = null,
+        granted_by = caller_email,
+        updated_at = now()
+    where lower(email) = lower(trim(target_email))
+    returning * into updated_row;
+  elsif p_mode = 'permanent' then
+    update public.profiles
+    set plan = 'pro',
+        subscription_type = 'permanent',
+        pro_starts_at = now(),
+        pro_expires_at = null,
+        granted_by = caller_email,
+        updated_at = now()
+    where lower(email) = lower(trim(target_email))
+    returning * into updated_row;
+  elsif p_mode = 'temporary' then
+    update public.profiles
+    set plan = 'pro',
+        subscription_type = 'temporary',
+        pro_starts_at = coalesce(p_starts_at, now()),
+        pro_expires_at = p_expires_at,
+        granted_by = caller_email,
+        updated_at = now()
+    where lower(email) = lower(trim(target_email))
+    returning * into updated_row;
+  elsif p_mode = 'promo' then
+    update public.profiles
+    set plan = 'pro',
+        subscription_type = 'promo',
+        pro_starts_at = p_starts_at,
+        pro_expires_at = p_expires_at,
+        granted_by = caller_email,
+        updated_at = now()
+    where lower(email) = lower(trim(target_email))
+    returning * into updated_row;
+  else
+    raise exception 'Modalità piano non valida: %', p_mode;
+  end if;
+
+  if updated_row.id is null then
+    raise exception 'Nessun utente trovato con email %', target_email;
+  end if;
+
+  return updated_row;
+end;
+$$;
+`;
+
+    let sb = null;
+    let currentUser = null;
+    let currentProfile = null;
+    let transactions = [];
+    let budgets = [];
+    let goals = [];
+    let adminUsers = [];
+    let cashflowChartInstance = null;
+    let categoryChartInstance = null;
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      document.getElementById('sql-code-block').textContent = SQL_SCHEMA_SCRIPT;
+      toggleAdminModeFields();
+      lucide.createIcons();
+
+      if (window.supabase && SUPABASE_URL && SUPABASE_ANON_KEY) {
+        sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        const { data: { session } } = await sb.auth.getSession();
+        if (session?.user) {
+          await onAuthenticated(session.user);
+        }
+        sb.auth.onAuthStateChange(async (_event, session) => {
+          if (session?.user) {
+            await onAuthenticated(session.user);
+          } else {
+            onSignedOut();
+          }
+        });
+      }
+    });
+
+    function isAdminUser(email) {
+      return (email || '').trim().toLowerCase() === ADMIN_EMAIL.toLowerCase();
+    }
+
+    function hasActivePro() {
+      if (!currentProfile || currentProfile.plan !== 'pro') return false;
+      const now = Date.now();
+      if (currentProfile.pro_starts_at) {
+        const startTs = new Date(currentProfile.pro_starts_at).getTime();
+        if (!Number.isNaN(startTs) && now < startTs) return false;
+      }
+      if (currentProfile.pro_expires_at) {
+        const expTs = new Date(currentProfile.pro_expires_at).getTime();
+        if (!Number.isNaN(expTs) && now >= expTs) return false;
+      }
+      return true;
+    }
+
+    function formatCurrency(val) {
+      const num = Number(val || 0);
+      return new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(num);
+    }
+
+    function formatDateIT(dateStr) {
+      if (!dateStr) return '—';
+      const d = new Date(dateStr);
+      if (Number.isNaN(d.getTime())) return dateStr;
+      return d.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    }
+
+    function formatDateTimeIT(isoStr) {
+      if (!isoStr) return 'Mai (Permanente)';
+      const d = new Date(isoStr);
+      if (Number.isNaN(d.getTime())) return isoStr;
+      return d.toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = type === 'error'
+        ? 'bg-rose-950/95 border-rose-500/40 text-rose-100'
+        : type === 'warning'
+        ? 'bg-amber-950/95 border-amber-500/40 text-amber-100'
+        : 'bg-slate-900/95 border-emerald-500/40 text-emerald-100';
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl border text-xs font-medium shadow-xl transition ${colors}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => toast.remove(), 3800);
+    }
+
+    function switchAuthTab(tab) {
+      const isLogin = tab === 'login';
+      document.getElementById('auth-tab-login').className = isLogin
+        ? 'py-2 text-xs font-semibold rounded-lg bg-emerald-500 text-slate-950 transition'
+        : 'py-2 text-xs font-semibold rounded-lg text-slate-400 hover:text-white transition';
+      document.getElementById('auth-tab-signup').className = !isLogin
+        ? 'py-2 text-xs font-semibold rounded-lg bg-emerald-500 text-slate-950 transition'
+        : 'py-2 text-xs font-semibold rounded-lg text-slate-400 hover:text-white transition';
+      document.getElementById('auth-name-group').classList.toggle('hidden', isLogin);
+      document.getElementById('auth-submit-label').textContent = isLogin ? 'Accedi a PocketTrack' : 'Registrati su PocketTrack';
+      document.getElementById('auth-form').dataset.mode = tab;
+      document.getElementById('auth-error').classList.add('hidden');
+      document.getElementById('auth-info').classList.add('hidden');
+    }
+
+    async function handleAuthSubmit(e) {
+      e.preventDefault();
+      if (!sb) return;
+      const mode = document.getElementById('auth-form').dataset.mode || 'login';
+      const email = document.getElementById('auth-email').value.trim();
+      const password = document.getElementById('auth-password').value;
+      const fullName = document.getElementById('auth-name').value.trim();
+      const errEl = document.getElementById('auth-error');
+      const infoEl = document.getElementById('auth-info');
+      errEl.classList.add('hidden');
+      infoEl.classList.add('hidden');
+
+      if (mode === 'signup') {
+        const { data, error } = await sb.auth.signUp({
+          email,
+          password,
+          options: { data: { full_name: fullName } }
+        });
+        if (error) {
+          errEl.textContent = error.message;
+          errEl.classList.remove('hidden');
+          return;
+        }
+        if (data.session?.user) {
+          await onAuthenticated(data.session.user);
+        } else {
+          infoEl.textContent = 'Account creato! Controlla la tua casella email per confermare l'account, poi accedi.';
+          infoEl.classList.remove('hidden');
+        }
+      } else {
+        const { data, error } = await sb.auth.signInWithPassword({ email, password });
+        if (error) {
+          errEl.textContent = error.message;
+          errEl.classList.remove('hidden');
+          return;
+        }
+        if (data.user) {
+          await onAuthenticated(data.user);
+        }
+      }
+    }
+
+    async function handleSignOut() {
+      if (sb) await sb.auth.signOut();
+      onSignedOut();
+    }
+
+    function onSignedOut() {
+      currentUser = null;
+      currentProfile = null;
+      transactions = [];
+      budgets = [];
+      goals = [];
+      adminUsers = [];
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('auth-screen').classList.remove('hidden');
+    }
+
+    async function onAuthenticated(user) {
+      currentUser = user;
+      document.getElementById('auth-screen').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+
+      const email = user.email || '';
+      document.getElementById('user-display-email').textContent = email;
+
+      const adminVisible = isAdminUser(email);
+      document.getElementById('admin-nav-section').classList.toggle('hidden', !adminVisible);
+      document.getElementById('topbar-admin-btn').classList.toggle('hidden', !adminVisible);
+      document.getElementById('topbar-admin-btn').classList.toggle('inline-flex', adminVisible);
+
+      await loadUserData();
+      navigateTo('dashboard');
+      lucide.createIcons();
+    }
+
+    function isMissingTableError(err) {
+      if (!err) return false;
+      const code = err.code || '';
+      const msg = (err.message || '').toLowerCase();
+      return code === '42P01' || code === 'PGRST205' || msg.includes('does not exist') || msg.includes('could not find the table');
+    }
+
+    async function loadUserData() {
+      if (!sb || !currentUser) return;
+      let missingSchema = false;
+
+      const { data: profData, error: profErr } = await sb
+        .from('profiles')
+        .select('*')
+        .eq('id', currentUser.id)
+        .maybeSingle();
+
+      if (isMissingTableError(profErr)) missingSchema = true;
+      currentProfile = profData || {
+        id: currentUser.id,
+        email: currentUser.email,
+        plan: 'free',
+        subscription_type: 'free'
+      };
+
+      const [txRes, budRes, goalRes] = await Promise.all([
+        sb.from('transactions').select('*').eq('user_id', currentUser.id).order('tx_date', { ascending: false }).order('created_at', { ascending: false }),
+        sb.from('budgets').select('*').eq('user_id', currentUser.id).order('created_at', { ascending: true }),
+        sb.from('savings_goals').select('*').eq('user_id', currentUser.id).order('created_at', { ascending: true })
+      ]);
+
+      if (isMissingTableError(txRes.error) || isMissingTableError(budRes.error) || isMissingTableError(goalRes.error)) {
+        missingSchema = true;
+      }
+
+      transactions = txRes.data || [];
+      budgets = budRes.data || [];
+      goals = goalRes.data || [];
+
+      document.getElementById('missing-tables-banner').classList.toggle('hidden', !missingSchema);
+      updatePlanUI();
+      renderAllViews();
+      if (isAdminUser(currentUser.email)) {
+        await loadAdminUsers();
+      }
+    }
+
+    function updatePlanUI() {
+      const proActive = hasActivePro();
+      document.getElementById('sidebar-pro-badge').classList.toggle('hidden', !proActive);
+      document.getElementById('nav-plan-pill').textContent = proActive ? 'PRO' : 'FREE';
+      document.getElementById('nav-plan-pill').className = proActive
+        ? 'text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-400 text-slate-950'
+        : 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300';
+
+      let planLabel = 'Piano Free';
+      if (proActive) {
+        const t = currentProfile.subscription_type;
+        if (t === 'permanent') planLabel = 'Piano Pro • Permanente';
+        else if (t === 'promo') planLabel = `Piano Pro • Promozionale fino al ${formatDateIT(currentProfile.pro_expires_at)}`;
+        else if (t === 'temporary') planLabel = `Piano Pro • Scade il ${formatDateIT(currentProfile.pro_expires_at)}`;
+        else planLabel = 'Piano Pro Attivo';
+      }
+      document.getElementById('user-plan-status').textContent = planLabel;
+
+      document.getElementById('budget-tier-info').textContent = proActive
+        ? 'Piano Pro attivo: budget illimitati'
+        : `Piano Free: massimo ${FREE_LIMITS.budgets} budget attivi`;
+      document.getElementById('budget-usage-badge').textContent = proActive
+        ? `${budgets.length} budget attivi (Illimitati)`
+        : `${budgets.length} / ${FREE_LIMITS.budgets} budget usati`;
+
+      document.getElementById('goals-tier-info').textContent = proActive
+        ? 'Piano Pro attivo: obiettivi illimitati'
+        : `Piano Free: massimo ${FREE_LIMITS.goals} obiettivi attivi`;
+      document.getElementById('goals-usage-badge').textContent = proActive
+        ? `${goals.length} obiettivi attivi (Illimitati)`
+        : `${goals.length} / ${FREE_LIMITS.goals} obiettivi usati`;
+
+      const banner = document.getElementById('active-plan-banner');
+      banner.innerHTML = proActive
+        ? `<div>
+             <div class="text-xs font-bold uppercase tracking-wider text-amber-400 mb-1">Abbonamento Attivo</div>
+             <div class="text-lg font-bold text-white">${planLabel}</div>
+             <div class="text-xs text-slate-400 mt-0.5">Tutte le funzionalità Pro e i limiti illimitati sono sbloccati sul tuo account.</div>
+           </div>
+           <span class="px-3.5 py-1.5 rounded-xl bg-amber-400/20 border border-amber-400/40 text-amber-300 text-xs font-bold">PRO ATTIVO</span>`
+        : `<div>
+             <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Piano Corrente</div>
+             <div class="text-lg font-bold text-white">PocketTrack Free</div>
+             <div class="text-xs text-slate-400 mt-0.5">Limite di ${FREE_LIMITS.monthlyTransactions} transazioni/mese, ${FREE_LIMITS.budgets} budget e ${FREE_LIMITS.goals} obiettivi.</div>
+           </div>
+           <span class="px-3.5 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-300 text-xs font-semibold">FREE</span>`;
+    }
+
+    function navigateTo(viewName) {
+      if (viewName === 'admin' && !isAdminUser(currentUser?.email)) {
+        viewName = 'dashboard';
+      }
+
+      const views = ['dashboard', 'transactions', 'budgets', 'goals', 'plans', 'sql', 'admin'];
+      views.forEach(v => {
+        const el = document.getElementById(`view-${v}`);
+        if (el) el.classList.toggle('hidden', v !== viewName);
+      });
+
+      document.querySelectorAll('.nav-item').forEach(btn => {
+        const isCurrent = btn.dataset.nav === viewName;
+        btn.classList.remove('nav-active', 'admin-nav-active');
+        if (isCurrent) {
+          btn.classList.add(viewName === 'admin' ? 'admin-nav-active' : 'nav-active');
+        }
+      });
+
+      const meta = {
+        dashboard: ['Dashboard', 'Panoramica finanziaria personale in tempo reale'],
+        transactions: ['Transazioni', 'Gestisci entrate e uscite registrate manualmente'],
+        budgets: ['Budget Mensili', 'Controlla i limiti di spesa per categoria'],
+        goals: ['Obiettivi di Risparmio', 'Monitora i progressi verso i tuoi traguardi'],
+        plans: ['Piano Free / Pro', 'Confronta limiti e funzionalità disponibili'],
+        sql: ['Database & SQL', 'Schema PostgreSQL, Row Level Security e funzioni RPC'],
+        admin: ['Pannello Admin', 'Assegna o revoca il piano Pro tramite email']
+      }[viewName] || ['PocketTrack', ''];
+
+      document.getElementById('page-title').textContent = meta[0];
+      document.getElementById('page-subtitle').textContent = meta[1];
+      toggleMobileSidebar(false);
+
+      if (viewName === 'dashboard') {
+        renderCharts();
+      } else if (viewName === 'admin' && isAdminUser(currentUser?.email)) {
+        loadAdminUsers();
+      }
+      lucide.createIcons();
+    }
+
+    function toggleMobileSidebar(open) {
+      const sbEl = document.getElementById('sidebar');
+      const bdEl = document.getElementById('sidebar-backdrop');
+      if (open) {
+        sbEl.classList.remove('-translate-x-full');
+        bdEl.classList.remove('hidden');
+      } else {
+        sbEl.classList.add('-translate-x-full');
+        bdEl.classList.add('hidden');
+      }
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function showLimitModal(message) {
+      document.getElementById('limit-modal-message').textContent = message;
+      document.getElementById('modal-limit').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function getCurrentMonthTransactionsCount() {
+      const now = new Date();
+      const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      return transactions.filter(t => (t.tx_date || '').startsWith(ym)).length;
+    }
+
+    function openTransactionModal(tx = null) {
+      if (!tx && !hasActivePro()) {
+        const monthCount = getCurrentMonthTransactionsCount();
+        if (monthCount >= FREE_LIMITS.monthlyTransactions) {
+          showLimitModal(`Hai raggiunto il limite di ${FREE_LIMITS.monthlyTransactions} transazioni mensili previsto dal piano Free. Passa al piano Pro per registrare transazioni illimitate.`);
+          return;
+        }
+      }
+      document.getElementById('tx-form').reset();
+      document.getElementById('tx-id').value = tx ? tx.id : '';
+      document.getElementById('tx-modal-title').textContent = tx ? 'Modifica Transazione' : 'Nuova Transazione';
+      setTxType(tx ? tx.type : 'expense');
+      if (tx) {
+        document.getElementById('tx-amount').value = tx.amount;
+        document.getElementById('tx-category').value = tx.category;
+        document.getElementById('tx-description').value = tx.description;
+        document.getElementById('tx-date').value = tx.tx_date;
+      } else {
+        document.getElementById('tx-date').value = new Date().toISOString().split('T')[0];
+      }
+      document.getElementById('modal-transaction').classList.remove('hidden');
+    }
+
+    function setTxType(type) {
+      document.getElementById('tx-type').value = type;
+      const expBtn = document.getElementById('tx-type-expense');
+      const incBtn = document.getElementById('tx-type-income');
+      if (type === 'expense') {
+        expBtn.className = 'py-2 rounded-lg text-xs font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40';
+        incBtn.className = 'py-2 rounded-lg text-xs font-bold text-slate-400 hover:text-white';
+      } else {
+        incBtn.className = 'py-2 rounded-lg text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+        expBtn.className = 'py-2 rounded-lg text-xs font-bold text-slate-400 hover:text-white';
+      }
+    }
+
+    async function handleTransactionSubmit(e) {
+      e.preventDefault();
+      if (!sb || !currentUser) return;
+
+      const id = document.getElementById('tx-id').value;
+      const type = document.getElementById('tx-type').value;
+      const amount = parseFloat(document.getElementById('tx-amount').value);
+      const category = document.getElementById('tx-category').value;
+      const description = document.getElementById('tx-description').value.trim();
+      const tx_date = document.getElementById('tx-date').value;
+
+      if (!id && !hasActivePro() && getCurrentMonthTransactionsCount() >= FREE_LIMITS.monthlyTransactions) {
+        closeModal('modal-transaction');
+        showLimitModal(`Hai raggiunto il limite di ${FREE_LIMITS.monthlyTransactions} transazioni mensili previsto dal piano Free.`);
+        return;
+      }
+
+      if (id) {
+        const { error } = await sb.from('transactions').update({ type, amount, category, description, tx_date }).eq('id', id).eq('user_id', currentUser.id);
+        if (error) return showToast(error.message, 'error');
+        showToast('Transazione aggiornata');
+      } else {
+        const { error } = await sb.from('transactions').insert({ user_id: currentUser.id, type, amount, category, description, tx_date });
+        if (error) {
+          if (error.message && error.message.includes('FREE_LIMIT_TRANSACTIONS')) {
+            closeModal('modal-transaction');
+            showLimitModal('Limite mensile di 50 transazioni raggiunto sul piano Free.');
+            return;
+          }
+          return showToast(error.message, 'error');
+        }
+        showToast('Transazione salvata');
+      }
+
+      closeModal('modal-transaction');
+      await loadUserData();
+    }
+
+    async function deleteTransaction(id) {
+      if (!sb || !currentUser) return;
+      const { error } = await sb.from('transactions').delete().eq('id', id).eq('user_id', currentUser.id);
+      if (error) return showToast(error.message, 'error');
+      showToast('Transazione eliminata');
+      await loadUserData();
+    }
+
+    function openBudgetModal() {
+      if (!hasActivePro() && budgets.length >= FREE_LIMITS.budgets) {
+        showLimitModal(`Sul piano Free puoi creare al massimo ${FREE_LIMITS.budgets} budget mensili. Passa al piano Pro per creare budget illimitati.`);
+        return;
+      }
+      document.getElementById('budget-form').reset();
+      document.getElementById('modal-budget').classList.remove('hidden');
+    }
+
+    async function handleBudgetSubmit(e) {
+      e.preventDefault();
+      if (!sb || !currentUser) return;
+
+      if (!hasActivePro() && budgets.length >= FREE_LIMITS.budgets) {
+        closeModal('modal-budget');
+        showLimitModal(`Sul piano Free puoi creare al massimo ${FREE_LIMITS.budgets} budget mensili.`);
+        return;
+      }
+
+      const category = document.getElementById('budget-category').value;
+      const monthly_limit = parseFloat(document.getElementById('budget-limit').value);
+
+      const { error } = await sb.from('budgets').upsert(
+        { user_id: currentUser.id, category, monthly_limit },
+        { onConflict: 'user_id,category' }
+      );
+
+      if (error) {
+        if (error.message && error.message.includes('FREE_LIMIT_BUDGETS')) {
+          closeModal('modal-budget');
+          showLimitModal(`Sul piano Free puoi creare al massimo ${FREE_LIMITS.budgets} budget mensili.`);
+          return;
+        }
+        return showToast(error.message, 'error');
+      }
+
+      closeModal('modal-budget');
+      showToast('Budget salvato');
+      await loadUserData();
+    }
+
+    async function deleteBudget(id) {
+      if (!sb || !currentUser) return;
+      const { error } = await sb.from('budgets').delete().eq('id', id).eq('user_id', currentUser.id);
+      if (error) return showToast(error.message, 'error');
+      showToast('Budget eliminato');
+      await loadUserData();
+    }
+
+    function openGoalModal() {
+      if (!hasActivePro() && goals.length >= FREE_LIMITS.goals) {
+        showLimitModal(`Sul piano Free puoi creare al massimo ${FREE_LIMITS.goals} obiettivi di risparmio. Passa al piano Pro per obiettivi illimitati.`);
+        return;
+      }
+      document.getElementById('goal-form').reset();
+      document.getElementById('modal-goal').classList.remove('hidden');
+    }
+
+    async function handleGoalSubmit(e) {
+      e.preventDefault();
+      if (!sb || !currentUser) return;
+
+      if (!hasActivePro() && goals.length >= FREE_LIMITS.goals) {
+        closeModal('modal-goal');
+        showLimitModal(`Sul piano Free puoi creare al massimo ${FREE_LIMITS.goals} obiettivi di risparmio.`);
+        return;
+      }
+
+      const name = document.getElementById('goal-name').value.trim();
+      const current_amount = parseFloat(document.getElementById('goal-current').value || '0');
+      const target_amount = parseFloat(document.getElementById('goal-target').value);
+
+      const { error } = await sb.from('savings_goals').insert({
+        user_id: currentUser.id,
+        name,
+        current_amount,
+        target_amount
+      });
+
+      if (error) {
+        if (error.message && error.message.includes('FREE_LIMIT_GOALS')) {
+          closeModal('modal-goal');
+          showLimitModal(`Sul piano Free puoi creare al massimo ${FREE_LIMITS.goals} obiettivi di risparmio.`);
+          return;
+        }
+        return showToast(error.message, 'error');
+      }
+
+      closeModal('modal-goal');
+      showToast('Obiettivo creato');
+      await loadUserData();
+    }
+
+    async function contributeGoal(goal, delta) {
+      if (!sb || !currentUser) return;
+      const nextAmount = Math.max(0, Number(goal.current_amount || 0) + delta);
+      const { error } = await sb.from('savings_goals').update({ current_amount: nextAmount }).eq('id', goal.id).eq('user_id', currentUser.id);
+      if (error) return showToast(error.message, 'error');
+      showToast('Progresso obiettivo aggiornato');
+      await loadUserData();
+    }
+
+    async function deleteGoal(id) {
+      if (!sb || !currentUser) return;
+      const { error } = await sb.from('savings_goals').delete().eq('id', id).eq('user_id', currentUser.id);
+      if (error) return showToast(error.message, 'error');
+      showToast('Obiettivo eliminato');
+      await loadUserData();
+    }
+
+    function exportTransactionsCSV() {
+      if (!hasActivePro()) {
+        showLimitModal('L'esportazione in CSV è disponibile solo con il piano Pro attivo.');
+        return;
+      }
+      if (!transactions.length) {
+        showToast('Nessuna transazione da esportare', 'warning');
+        return;
+      }
+      const headers = ['Data', 'Tipo', 'Categoria', 'Descrizione', 'Importo EUR'];
+      const rows = transactions.map(t => [
+        t.tx_date,
+        t.type,
+        `"${String(t.category || '').replaceAll('"', '""')}"`,
+        `"${String(t.description || '').replaceAll('"', '""')}"`,
+        Number(t.amount || 0).toFixed(2)
+      ]);
+      const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('
+');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `pockettrack-transazioni-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('CSV esportato correttamente');
+    }
+
+    function renderAllViews() {
+      const totalIncomeAll = transactions.filter(t => t.type === 'income').reduce((acc, t) => acc + Number(t.amount || 0), 0);
+      const totalExpenseAll = transactions.filter(t => t.type === 'expense').reduce((acc, t) => acc + Number(t.amount || 0), 0);
+      const netBalance = totalIncomeAll - totalExpenseAll;
+
+      const now = new Date();
+      const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      const monthTx = transactions.filter(t => (t.tx_date || '').startsWith(ym));
+      const monthIncomeTx = monthTx.filter(t => t.type === 'income');
+      const monthExpenseTx = monthTx.filter(t => t.type === 'expense');
+      const monthIncome = monthIncomeTx.reduce((acc, t) => acc + Number(t.amount || 0), 0);
+      const monthExpense = monthExpenseTx.reduce((acc, t) => acc + Number(t.amount || 0), 0);
+
+      const savingsRate = monthIncome > 0 ? Math.max(-100, ((monthIncome - monthExpense) / monthIncome) * 100) : 0;
+
+      document.getElementById('kpi-balance').textContent = formatCurrency(netBalance);
+      document.getElementById('kpi-income').textContent = formatCurrency(monthIncome);
+      document.getElementById('kpi-income-count').textContent = `${monthIncomeTx.length} entrate questo mese`;
+      document.getElementById('kpi-expense').textContent = formatCurrency(monthExpense);
+      document.getElementById('kpi-expense-count').textContent = `${monthExpenseTx.length} uscite questo mese`;
+      document.getElementById('kpi-savings-rate').textContent = `${savingsRate.toFixed(1).replace('.', ',')}%`;
+
+      const proActive = hasActivePro();
+      document.getElementById('kpi-tx-quota').textContent = proActive
+        ? `${monthTx.length} transazioni mese (Pro Illimitato)`
+        : `${monthTx.length} / ${FREE_LIMITS.monthlyTransactions} transazioni mese (Free)`;
+
+      document.getElementById('tx-month-counter').textContent = proActive
+        ? `Mese corrente: ${monthTx.length} (Illimitato)`
+        : `Mese corrente: ${monthTx.length} / ${FREE_LIMITS.monthlyTransactions}`;
+
+      const recentEl = document.getElementById('dashboard-recent-tx');
+      const recentList = transactions.slice(0, 5);
+      if (!recentList.length) {
+        recentEl.innerHTML = `<div class="py-8 text-center text-xs text-slate-400">Nessuna transazione ancora registrata. Clicca su <strong>Nuova Transazione</strong> per iniziare.</div>`;
+      } else {
+        recentEl.innerHTML = recentList.map(t => `
+          <div class="py-3 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-sm font-semibold text-white truncate">${escapeHtml(t.description)}</div>
+              <div class="text-xs text-slate-400">${escapeHtml(t.category)} • ${formatDateIT(t.tx_date)}</div>
+            </div>
+            <div class="text-sm font-bold tabular-nums shrink-0 ${t.type === 'income' ? 'text-emerald-400' : 'text-rose-400'}">
+              ${t.type === 'income' ? '+' : '-'}${formatCurrency(t.amount)}
+            </div>
+          </div>
+        `).join('');
+      }
+
+      const dashGoalsEl = document.getElementById('dashboard-goals-list');
+      if (!goals.length) {
+        dashGoalsEl.innerHTML = `<div class="py-6 text-center text-xs text-slate-400">Nessun obiettivo impostato.</div>`;
+      } else {
+        dashGoalsEl.innerHTML = goals.slice(0, 3).map(g => {
+          const pct = Math.min(100, Math.round((Number(g.current_amount || 0) / Math.max(1, Number(g.target_amount || 1))) * 100));
+          return `
+            <div>
+              <div class="flex items-center justify-between text-xs mb-1">
+                <span class="font-semibold text-white truncate">${escapeHtml(g.name)}</span>
+                <span class="text-slate-400 tabular-nums">${pct}%</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+                <div class="h-full bg-emerald-400 rounded-full" style="width:${pct}%"></div>
+              </div>
+              <div class="flex justify-between text-[11px] text-slate-400 tabular-nums mt-1">
+                <span>${formatCurrency(g.current_amount)}</span>
+                <span>${formatCurrency(g.target_amount)}</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      renderTransactionsTable();
+      renderBudgetsGrid(monthExpenseTx);
+      renderGoalsGrid();
+      renderCharts();
+      lucide.createIcons();
+    }
+
+    function renderTransactionsTable() {
+      const q = (document.getElementById('tx-search').value || '').trim().toLowerCase();
+      const typeFilter = document.getElementById('tx-filter-type').value;
+      const filtered = transactions.filter(t => {
+        if (typeFilter !== 'all' && t.type !== typeFilter) return false;
+        if (!q) return true;
+        return (t.description || '').toLowerCase().includes(q) || (t.category || '').toLowerCase().includes(q);
+      });
+
+      const tbody = document.getElementById('transactions-tbody');
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-xs text-slate-400">Nessuna transazione trovata.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(t => `
+        <tr class="hover:bg-slate-900/50 transition">
+          <td class="py-3 px-4 text-xs text-slate-300 tabular-nums whitespace-nowrap">${formatDateIT(t.tx_date)}</td>
+          <td class="py-3 px-4 font-medium text-white">${escapeHtml(t.description)}</td>
+          <td class="py-3 px-4"><span class="px-2.5 py-1 rounded-lg text-xs bg-slate-800/90 text-slate-300">${escapeHtml(t.category)}</span></td>
+          <td class="py-3 px-4">
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${t.type === 'income' ? 'bg-emerald-500/15 text-emerald-300' : 'bg-rose-500/15 text-rose-300'}">
+              ${t.type === 'income' ? 'Entrata' : 'Uscita'}
+            </span>
+          </td>
+          <td class="py-3 px-4 text-right font-bold tabular-nums whitespace-nowrap ${t.type === 'income' ? 'text-emerald-400' : 'text-rose-400'}">
+            ${t.type === 'income' ? '+' : '-'}${formatCurrency(t.amount)}
+          </td>
+          <td class="py-3 px-4 text-right whitespace-nowrap">
+            <button onclick='openTransactionModal(${JSON.stringify(t).replace(/'/g, "&#39;")})' class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800" title="Modifica">
+              <i data-lucide="pencil" class="w-4 h-4"></i>
+            </button>
+            <button onclick="deleteTransaction('${t.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10" title="Elimina">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </td>
+        </tr>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    function renderBudgetsGrid(monthExpenseTx) {
+      const grid = document.getElementById('budgets-grid');
+      if (!budgets.length) {
+        grid.innerHTML = `<div class="col-span-full glass-card rounded-2xl p-8 text-center text-xs text-slate-400">Nessun budget mensile configurato.</div>`;
+        return;
+      }
+
+      grid.innerHTML = budgets.map(b => {
+        const spent = monthExpenseTx
+          .filter(t => t.category === b.category)
+          .reduce((acc, t) => acc + Number(t.amount || 0), 0);
+        const limit = Math.max(1, Number(b.monthly_limit || 1));
+        const pct = Math.min(100, Math.round((spent / limit) * 100));
+        const over = spent > limit;
+
+        return `
+          <div class="glass-card rounded-2xl p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h4 class="text-sm font-bold text-white">${escapeHtml(b.category)}</h4>
+              <button onclick="deleteBudget('${b.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+            <div class="flex items-baseline justify-between text-xs tabular-nums">
+              <span class="${over ? 'text-rose-400 font-bold' : 'text-slate-300'}">${formatCurrency(spent)} spesi</span>
+              <span class="text-slate-400">su ${formatCurrency(b.monthly_limit)}</span>
+            </div>
+            <div class="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden">
+              <div class="h-full rounded-full ${over ? 'bg-rose-500' : pct > 80 ? 'bg-amber-400' : 'bg-emerald-400'}" style="width:${pct}%"></div>
+            </div>
+            <div class="text-[11px] text-slate-400 tabular-nums">${pct}% del budget mensile utilizzato</div>
+          </div>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function renderGoalsGrid() {
+      const grid = document.getElementById('goals-grid');
+      if (!goals.length) {
+        grid.innerHTML = `<div class="col-span-full glass-card rounded-2xl p-8 text-center text-xs text-slate-400">Nessun obiettivo di risparmio creato.</div>`;
+        return;
+      }
+
+      grid.innerHTML = goals.map(g => {
+        const cur = Number(g.current_amount || 0);
+        const tgt = Math.max(1, Number(g.target_amount || 1));
+        const pct = Math.min(100, Math.round((cur / tgt) * 100));
+        const safeGoal = JSON.stringify(g).replace(/'/g, "&#39;");
+
+        return `
+          <div class="glass-card rounded-2xl p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <h4 class="text-sm font-bold text-white">${escapeHtml(g.name)}</h4>
+              <button onclick="deleteGoal('${g.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+            <div class="flex items-baseline justify-between text-xs tabular-nums">
+              <span class="text-emerald-400 font-bold">${formatCurrency(cur)}</span>
+              <span class="text-slate-400">Obiettivo: ${formatCurrency(g.target_amount)} (${pct}%)</span>
+            </div>
+            <div class="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden">
+              <div class="h-full bg-emerald-400 rounded-full" style="width:${pct}%"></div>
+            </div>
+            <div class="flex items-center gap-2 pt-1">
+              <button onclick='contributeGoal(${safeGoal}, 25)' class="px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-semibold">+€25</button>
+              <button onclick='contributeGoal(${safeGoal}, 100)' class="px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-semibold">+€100</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function renderCharts() {
+      const cfCanvas = document.getElementById('cashflowChart');
+      const catCanvas = document.getElementById('categoryChart');
+      if (!cfCanvas || !catCanvas || !window.Chart) return;
+
+      const now = new Date();
+      const labels = [];
+      const monthKeys = [];
+      for (let i = 5; i >= 0; i--) {
+        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        labels.push(d.toLocaleDateString('it-IT', { month: 'short' }));
+        monthKeys.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+      }
+
+      const incomeSeries = monthKeys.map(k =>
+        transactions.filter(t => t.type === 'income' && (t.tx_date || '').startsWith(k)).reduce((a, b) => a + Number(b.amount || 0), 0)
+      );
+      const expenseSeries = monthKeys.map(k =>
+        transactions.filter(t => t.type === 'expense' && (t.tx_date || '').startsWith(k)).reduce((a, b) => a + Number(b.amount || 0), 0)
+      );
+
+      if (cashflowChartInstance) cashflowChartInstance.destroy();
+      cashflowChartInstance = new Chart(cfCanvas, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            { label: 'Entrate (€)', data: incomeSeries, backgroundColor: 'rgba(16, 185, 129, 0.75)', borderRadius: 6 },
+            { label: 'Uscite (€)', data: expenseSeries, backgroundColor: 'rgba(244, 63, 94, 0.75)', borderRadius: 6 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 11 } } } },
+          scales: {
+            x: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.08)' } },
+            y: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.08)' } }
+          }
+        }
+      });
+
+      const catTotals = {};
+      transactions.filter(t => t.type === 'expense').forEach(t => {
+        catTotals[t.category] = (catTotals[t.category] || 0) + Number(t.amount || 0);
+      });
+      const catLabels = Object.keys(catTotals);
+      const catValues = Object.values(catTotals);
+
+      if (categoryChartInstance) categoryChartInstance.destroy();
+      categoryChartInstance = new Chart(catCanvas, {
+        type: 'doughnut',
+        data: {
+          labels: catLabels.length ? catLabels : ['Nessuna uscita'],
+          datasets: [{
+            data: catValues.length ? catValues : [1],
+            backgroundColor: catValues.length
+              ? ['#10b981', '#38bdf8', '#a78bfa', '#f59e0b', '#f43f5e', '#14b8a6', '#fb7185', '#818cf8']
+              : ['rgba(51, 65, 85, 0.45)'],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom', labels: { color: '#cbd5e1', boxWidth: 10, font: { size: 11 } } } }
+        }
+      });
+    }
+
+    function toggleAdminModeFields() {
+      const mode = document.getElementById('admin-mode-select').value;
+      document.getElementById('admin-temp-days-group').classList.toggle('hidden', mode !== 'temporary');
+      document.getElementById('admin-promo-dates-group').classList.toggle('hidden', mode !== 'promo');
+
+      if (mode === 'promo') {
+        const startInput = document.getElementById('admin-promo-start');
+        const endInput = document.getElementById('admin-promo-end');
+        if (!startInput.value) {
+          const now = new Date();
+          startInput.value = toLocalDatetimeInput(now);
+        }
+        if (!endInput.value) {
+          const nextWeek = new Date(Date.now() + 7 * 86400000);
+          endInput.value = toLocalDatetimeInput(nextWeek);
+        }
+      }
+    }
+
+    function toLocalDatetimeInput(date) {
+      const pad = n => String(n).padStart(2, '0');
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    }
+
+    async function loadAdminUsers() {
+      if (!sb || !isAdminUser(currentUser?.email)) return;
+      const { data, error } = await sb.rpc('admin_list_profiles');
+      if (error) {
+        showToast(error.message, 'error');
+        return;
+      }
+      adminUsers = data || [];
+      document.getElementById('admin-users-count').textContent = `${adminUsers.length} utenti`;
+      renderAdminUsersTable();
+    }
+
+    function isProfileProActive(u) {
+      if (!u || u.plan !== 'pro') return false;
+      const now = Date.now();
+      if (u.pro_starts_at) {
+        const s = new Date(u.pro_starts_at).getTime();
+        if (!Number.isNaN(s) && now < s) return false;
+      }
+      if (u.pro_expires_at) {
+        const e = new Date(u.pro_expires_at).getTime();
+        if (!Number.isNaN(e) && now >= e) return false;
+      }
+      return true;
+    }
+
+    function renderAdminUsersTable() {
+      const tbody = document.getElementById('admin-users-tbody');
+      if (!adminUsers.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-xs text-slate-400">Nessun profilo trovato.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = adminUsers.map(u => {
+        const active = isProfileProActive(u);
+        return `
+          <tr class="hover:bg-slate-900/50 transition">
+            <td class="py-3 px-4 font-medium text-white">${escapeHtml(u.email)}</td>
+            <td class="py-3 px-4">
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${active ? 'bg-amber-400/20 text-amber-300 border border-amber-400/40' : 'bg-slate-800 text-slate-300'}">
+                ${active ? 'PRO ATTIVO' : 'FREE'}
+              </span>
+            </td>
+            <td class="py-3 px-4 text-xs text-slate-300 uppercase">${escapeHtml(u.subscription_type || 'free')}</td>
+            <td class="py-3 px-4 text-xs text-slate-400 tabular-nums">${u.pro_starts_at ? formatDateTimeIT(u.pro_starts_at) : '—'}</td>
+            <td class="py-3 px-4 text-xs text-slate-400 tabular-nums">${u.pro_expires_at ? formatDateTimeIT(u.pro_expires_at) : (u.plan === 'pro' ? 'Mai (Permanente)' : '—')}</td>
+            <td class="py-3 px-4 text-right whitespace-nowrap space-x-1.5">
+              <button onclick="selectAdminEmail('${escapeHtml(u.email)}')" class="px-2.5 py-1 rounded-lg bg-amber-400/15 hover:bg-amber-400/25 text-amber-300 text-xs font-semibold">Seleziona</button>
+              <button onclick="quickRevokePro('${escapeHtml(u.email)}')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-500/20 text-slate-300 hover:text-rose-300 text-xs font-semibold">Revoca</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function selectAdminEmail(email) {
+      document.getElementById('admin-target-email').value = email;
+      document.getElementById('admin-target-email').focus();
+    }
+
+    async function quickRevokePro(email) {
+      if (!sb) return;
+      const { error } = await sb.rpc('admin_set_subscription', {
+        target_email: email,
+        p_mode: 'free',
+        p_starts_at: null,
+        p_expires_at: null
+      });
+      if (error) return showToast(error.message, 'error');
+      showToast(`Piano Pro revocato per ${email}`);
+      await loadUserData();
+    }
+
+    async function handleAdminGrantSubmit(e) {
+      e.preventDefault();
+      if (!sb || !isAdminUser(currentUser?.email)) return;
+
+      const email = document.getElementById('admin-target-email').value.trim();
+      const mode = document.getElementById('admin-mode-select').value;
+      let startsAt = null;
+      let expiresAt = null;
+
+      if (mode === 'promo') {
+        const sVal = document.getElementById('admin-promo-start').value;
+        const eVal = document.getElementById('admin-promo-end').value;
+        if (!sVal || !eVal) {
+          return showToast('Seleziona data/ora di inizio e di fine per la promozione', 'error');
+        }
+        startsAt = new Date(sVal).toISOString();
+        expiresAt = new Date(eVal).toISOString();
+        if (new Date(expiresAt) <= new Date(startsAt)) {
+          return showToast('La data di fine deve essere successiva alla data di inizio', 'error');
+        }
+      } else if (mode === 'temporary') {
+        const days = parseInt(document.getElementById('admin-temp-days').value, 10) || 7;
+        const now = new Date();
+        startsAt = now.toISOString();
+        expiresAt = new Date(now.getTime() + days * 86400000).toISOString();
+      } else if (mode === 'permanent') {
+        startsAt = new Date().toISOString();
+        expiresAt = null;
+      }
+
+      const { error } = await sb.rpc('admin_set_subscription', {
+        target_email: email,
+        p_mode: mode,
+        p_starts_at: startsAt,
+        p_expires_at: expiresAt
+      });
+
+      if (error) {
+        return showToast(error.message, 'error');
+      }
+
+      showToast(`Abbonamento aggiornato per ${email}`);
+      await loadUserData();
+    }
+
+    function openSqlModal() {
+      if (currentUser) {
+        navigateTo('sql');
+      } else {
+        const w = window.open('', '_blank');
+        if (w) {
+          w.document.write(`<pre style="background:#090d16;color:#6ee7b7;padding:24px;font-family:monospace;white-space:pre-wrap;">${escapeHtml(SQL_SCHEMA_SCRIPT)}</pre>`);
+        }
+      }
+    }
+
+    async function copySqlScript() {
+      try {
+        await navigator.clipboard.writeText(SQL_SCHEMA_SCRIPT);
+        showToast('Script SQL copiato negli appunti');
+      } catch {
+        showToast('Seleziona e copia manualmente lo script SQL', 'warning');
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;');
+    }
+  </script>
+</body>
+</html>
